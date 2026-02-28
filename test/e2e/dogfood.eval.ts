@@ -3,12 +3,16 @@ import { query } from '@anthropic-ai/claude-agent-sdk';
 import type { SDKMessage, SDKResultMessage } from '@anthropic-ai/claude-agent-sdk';
 import { mkdirSync, readFileSync, writeFileSync, appendFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { createAgentBrowserMcpServer } from '../../src/sdk-mcp-server.js';
 
 const AI_GATEWAY_URL =
   process.env.ANTHROPIC_BASE_URL || 'https://ai-gateway.vercel.sh';
 const API_KEY = process.env.AI_GATEWAY_API_KEY;
 const MODEL = process.env.DOGFOOD_MODEL || 'anthropic/claude-haiku-4.5';
 const CUSTOM_URL = process.env.DOGFOOD_URL;
+
+// Set DOGFOOD_USE_NATIVE_TOOLS=1 to use the native MCP tools instead of Bash
+const USE_NATIVE_TOOLS = process.env.DOGFOOD_USE_NATIVE_TOOLS === '1';
 
 const FIXTURE_PATH = path.resolve('test/e2e/fixtures/buggy-app.html');
 const SKILL_PATH = path.resolve('skills/dogfood/SKILL.md');
@@ -17,6 +21,23 @@ const IS_FIXTURE = !CUSTOM_URL;
 
 const OUTPUT_DIR = path.resolve('test/e2e/.dogfood-output');
 const EVAL_TIMEOUT = 10 * 60 * 1000;
+
+// MCP tool names exposed by the agent-browser server
+const NATIVE_BROWSER_TOOLS = [
+  'mcp__agent-browser__browser_navigate',
+  'mcp__agent-browser__browser_snapshot',
+  'mcp__agent-browser__browser_click',
+  'mcp__agent-browser__browser_fill',
+  'mcp__agent-browser__browser_type',
+  'mcp__agent-browser__browser_screenshot',
+  'mcp__agent-browser__browser_wait',
+  'mcp__agent-browser__browser_eval',
+  'mcp__agent-browser__browser_get',
+  'mcp__agent-browser__browser_scroll',
+  'mcp__agent-browser__browser_press',
+  'mcp__agent-browser__browser_select',
+  'mcp__agent-browser__browser_close',
+];
 
 async function runDogfood(outputDir: string): Promise<{
   result: SDKResultMessage | null;
@@ -27,18 +48,33 @@ async function runDogfood(outputDir: string): Promise<{
     `Read the dogfood skill at ${SKILL_PATH} and follow its workflow.`,
     `Dogfood ${TARGET_URL}`,
     `Output directory: ${outputDir}`,
-  ].join(' ');
+    USE_NATIVE_TOOLS
+      ? 'Use the native browser MCP tools (browser_navigate, browser_snapshot, etc.) instead of Bash agent-browser commands.'
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const messages: SDKMessage[] = [];
   const toolsUsed = new Set<string>();
   let result: SDKResultMessage | null = null;
+
+  // Build query options based on mode
+  const allowedTools = USE_NATIVE_TOOLS
+    ? ['Read', 'Write', 'Edit', ...NATIVE_BROWSER_TOOLS]
+    : ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep'];
+
+  const mcpServers = USE_NATIVE_TOOLS
+    ? { 'agent-browser': createAgentBrowserMcpServer({ headless: true }) }
+    : undefined;
 
   const conversation = query({
     prompt: instruction,
     options: {
       model: MODEL,
       cwd: process.cwd(),
-      allowedTools: ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep'],
+      allowedTools,
+      ...(mcpServers ? { mcpServers } : {}),
       permissionMode: 'bypassPermissions',
       allowDangerouslySkipPermissions: true,
       maxTurns: 80,
@@ -155,11 +191,19 @@ describe.skipIf(!API_KEY)('Dogfood e2e eval (Agent SDK)', () => {
     ).toContain(evalResult.result!.subtype);
   });
 
-  it('used agent-browser via Bash tool', () => {
-    expect(
-      evalResult.toolsUsed.has('Bash'),
-      'Agent never used Bash (needed for agent-browser commands)'
-    ).toBe(true);
+  it('used agent-browser tools', () => {
+    if (USE_NATIVE_TOOLS) {
+      const usedBrowserTool = NATIVE_BROWSER_TOOLS.some((t) => evalResult.toolsUsed.has(t));
+      expect(
+        usedBrowserTool,
+        `Agent never used native browser MCP tools. Tools used: ${[...evalResult.toolsUsed].join(', ')}`
+      ).toBe(true);
+    } else {
+      expect(
+        evalResult.toolsUsed.has('Bash'),
+        'Agent never used Bash (needed for agent-browser commands)'
+      ).toBe(true);
+    }
   });
 
   it('produced a report file', () => {

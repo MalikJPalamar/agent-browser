@@ -905,6 +905,64 @@ await browser.injectKeyboardEvent({
 await browser.stopScreencast();
 ```
 
+## Claude Agent SDK Integration
+
+Use `createAgentBrowserMcpServer()` to expose agent-browser as native Claude Code tools inside the [Claude Agent SDK](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk). The AI calls structured tool functions instead of shell commands via Bash.
+
+```typescript
+import { createAgentBrowserMcpServer } from 'agent-browser';
+import { query } from '@anthropic-ai/claude-agent-sdk';
+
+const server = createAgentBrowserMcpServer({ headless: true });
+
+for await (const message of query({
+  prompt: 'Navigate to example.com and take a screenshot.',
+  options: {
+    mcpServers: { 'agent-browser': server },
+    allowedTools: [
+      'mcp__agent-browser__browser_navigate',
+      'mcp__agent-browser__browser_snapshot',
+      'mcp__agent-browser__browser_screenshot',
+      'mcp__agent-browser__browser_close',
+    ],
+  },
+})) {
+  if (message.type === 'result') console.log('Done:', message.subtype);
+}
+```
+
+**All MCP tools** are available under the `mcp__agent-browser__` prefix:
+
+| Tool | Description |
+|------|-------------|
+| `browser_navigate` | Navigate to a URL |
+| `browser_snapshot` | Accessibility tree with element refs |
+| `browser_click` | Click a ref or CSS selector |
+| `browser_fill` | Clear and fill an input |
+| `browser_type` | Type text character by character |
+| `browser_screenshot` | Screenshot (annotate, full_page) |
+| `browser_wait` | Wait for element, URL, load state, or JS condition |
+| `browser_eval` | Run JavaScript in the browser |
+| `browser_get` | Get text, URL, title, attribute, or element count |
+| `browser_scroll` | Scroll the page or a container |
+| `browser_press` | Press a keyboard key |
+| `browser_select` | Select a dropdown option |
+| `browser_close` | Close browser and release resources |
+
+**Options** (`createAgentBrowserMcpServer(options?)`):
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `headless` | `boolean` | Run headless (default: `true`) |
+| `viewport` | `{width, height} \| null` | Viewport size |
+| `executablePath` | `string` | Custom browser binary |
+| `proxy` | `object` | Proxy server configuration |
+| `userAgent` | `string` | Custom User-Agent |
+| `ignoreHTTPSErrors` | `boolean` | Skip HTTPS certificate errors |
+| `allowedDomains` | `string[]` | Restrict navigation (security) |
+| `colorScheme` | `'light' \| 'dark'` | Emulate color scheme |
+| `downloadPath` | `string` | Default download directory |
+
 ## Architecture
 
 agent-browser uses a client-daemon architecture:

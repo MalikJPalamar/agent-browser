@@ -498,3 +498,62 @@ Priority (lowest to highest): `~/.agent-browser/config.json` < `./agent-browser.
 ./templates/authenticated-session.sh https://app.example.com/login
 ./templates/capture-workflow.sh https://example.com ./output
 ```
+
+## Claude Agent SDK Integration (Programmatic)
+
+Use `createAgentBrowserMcpServer()` to expose agent-browser as native Claude Code tools in the Claude Agent SDK. This removes the Bash dependency -- the AI uses structured tool calls instead.
+
+```typescript
+import { createAgentBrowserMcpServer } from 'agent-browser';
+import { query } from '@anthropic-ai/claude-agent-sdk';
+
+const server = createAgentBrowserMcpServer({ headless: true });
+
+for await (const message of query({
+  prompt: 'Navigate to example.com, take a snapshot, and extract the page title.',
+  options: {
+    mcpServers: { 'agent-browser': server },
+    allowedTools: [
+      'mcp__agent-browser__browser_navigate',
+      'mcp__agent-browser__browser_snapshot',
+      'mcp__agent-browser__browser_get',
+      'mcp__agent-browser__browser_screenshot',
+      'mcp__agent-browser__browser_close',
+    ],
+  },
+})) {
+  if (message.type === 'result') console.log('Done:', message.subtype);
+}
+```
+
+**Available MCP tools** (prefix `mcp__agent-browser__`):
+
+| Tool | Description |
+|------|-------------|
+| `browser_navigate` | Navigate to a URL |
+| `browser_snapshot` | Get accessibility tree with element refs (@e1, @e2, ...) |
+| `browser_click` | Click a ref or CSS selector |
+| `browser_fill` | Clear and fill an input |
+| `browser_type` | Type text character by character |
+| `browser_screenshot` | Take a screenshot (supports `annotate`, `full_page`) |
+| `browser_wait` | Wait for element, URL, load state, or JS condition |
+| `browser_eval` | Run JavaScript in the browser |
+| `browser_get` | Get text, URL, title, attribute, or element count |
+| `browser_scroll` | Scroll the page or a container |
+| `browser_press` | Press a keyboard key or combination |
+| `browser_select` | Select a dropdown option |
+| `browser_close` | Close browser and release resources |
+
+**Options** for `createAgentBrowserMcpServer(options?)`:
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `headless` | `boolean` | Run headless (default: `true`) |
+| `viewport` | `{width, height}` | Browser viewport size |
+| `executablePath` | `string` | Custom browser executable |
+| `proxy` | `object` | Proxy server config |
+| `userAgent` | `string` | Custom User-Agent |
+| `ignoreHTTPSErrors` | `boolean` | Skip HTTPS certificate errors |
+| `allowedDomains` | `string[]` | Restrict navigation to these domains |
+| `colorScheme` | `'light'\|'dark'` | Emulate color scheme |
+| `downloadPath` | `string` | Default download directory |
