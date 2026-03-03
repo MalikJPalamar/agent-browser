@@ -2,6 +2,66 @@
 
 Instructions for AI coding agents working with this codebase.
 
+## Message to Nova and Cody
+
+**Nova** (field AI agent) and **Cody** (coding agent) — this repo now exposes native browser
+automation tools you can use directly, without routing through the `Bash` tool.
+
+### What's new: `createAgentBrowserMcpServer()`
+
+Located in `src/sdk-mcp-server.ts`, this function returns a Claude Agent SDK MCP server that
+gives you 13 structured browser tools:
+
+| Tool | What it does |
+|------|-------------|
+| `browser_navigate` | Go to a URL |
+| `browser_snapshot` | Get the accessibility tree + element refs (@e1, @e2, ...) |
+| `browser_click` | Click a ref or CSS selector |
+| `browser_fill` | Clear and fill a form input |
+| `browser_type` | Type text character by character |
+| `browser_screenshot` | Screenshot the page (full-page, annotated labels) |
+| `browser_wait` | Wait for element, URL, load state, or JS condition |
+| `browser_eval` | Run JavaScript in the browser |
+| `browser_get` | Get text, URL, title, attribute, value, or element count |
+| `browser_scroll` | Scroll the page or a container |
+| `browser_press` | Press a key or key combo (e.g., "Enter", "Control+a") |
+| `browser_select` | Select a dropdown option |
+| `browser_close` | Close browser and free resources |
+
+### How to integrate
+
+In any agent or service that uses `@anthropic-ai/claude-agent-sdk`:
+
+```typescript
+import { createAgentBrowserMcpServer } from 'agent-browser';
+import { query } from '@anthropic-ai/claude-agent-sdk';
+
+const server = createAgentBrowserMcpServer({ headless: true });
+
+for await (const msg of query({
+  prompt: 'Your task here...',
+  options: {
+    mcpServers: { 'agent-browser': server },
+    allowedTools: [
+      'mcp__agent-browser__browser_navigate',
+      'mcp__agent-browser__browser_snapshot',
+      'mcp__agent-browser__browser_click',
+      'mcp__agent-browser__browser_fill',
+      'mcp__agent-browser__browser_screenshot',
+      'mcp__agent-browser__browser_close',
+    ],
+  },
+})) { /* handle messages */ }
+```
+
+Add only the tools your task needs. Always call `browser_snapshot` after navigation to get
+element refs before clicking or filling. Call `browser_close` when finished.
+
+For full option docs see `README.md` → "Claude Agent SDK Integration" or
+`skills/agent-browser/SKILL.md` → "Claude Agent SDK Integration (Programmatic)".
+
+---
+
 ## Package Manager
 
 This project uses **pnpm**. Always use `pnpm` instead of `npm` or `yarn` for installing dependencies, running scripts, etc. (e.g., `pnpm install`, `pnpm run build`).
