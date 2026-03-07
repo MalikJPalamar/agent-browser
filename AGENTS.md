@@ -60,6 +60,46 @@ element refs before clicking or filling. Call `browser_close` when finished.
 For full option docs see `README.md` → "Claude Agent SDK Integration" or
 `skills/agent-browser/SKILL.md` → "Claude Agent SDK Integration (Programmatic)".
 
+### Docker setup (recommended for VPS containers)
+
+Since Nova and Cody run in Docker containers, the cleanest setup is a **shared
+agent-browser sidecar** — one container runs the browser, all agents connect to it
+over the Docker internal network. No Chromium needed inside your agent containers.
+
+**Step 1 — Start the sidecar on the VPS:**
+```bash
+docker compose -f docker/docker-compose.mcp-server.yml up -d
+```
+
+**Step 2 — Add to Claude Code settings** (`~/.claude/settings.json` or
+`.claude/settings.json` inside each agent container):
+```json
+{
+  "mcpServers": {
+    "agent-browser": {
+      "type": "http",
+      "url": "http://agent-browser-mcp:9229/mcp"
+    }
+  }
+}
+```
+
+The service name `agent-browser-mcp` resolves automatically on the `agents` Docker
+network defined in `docker/docker-compose.mcp-server.yml`. Add your container to that
+network and the URL works without any IP configuration.
+
+**Alternative — stdio (if agent-browser is installed in your container):**
+```json
+{
+  "mcpServers": {
+    "agent-browser": {
+      "command": "npx",
+      "args": ["agent-browser-mcp"]
+    }
+  }
+}
+```
+
 ---
 
 ## Package Manager

@@ -4,10 +4,12 @@ node_modules/
 # Build output
 dist/
 
-# Native binaries (keep the launcher scripts)
+# Native binaries (keep the launcher scripts and JS MCP shims)
 bin/agent-browser-*
 !bin/agent-browser
 !bin/agent-browser.cmd
+!bin/agent-browser-mcp.js
+!bin/agent-browser-mcp-http.js
 
 # Rust build artifacts
 cli/target/

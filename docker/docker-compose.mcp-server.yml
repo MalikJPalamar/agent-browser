@@ -1,0 +1,55 @@
+# Docker Compose for running agent-browser as a shared MCP sidecar service.
+#
+# Nova and Cody connect to this service over the Docker network instead of
+# running a browser inside their own containers.
+#
+# Usage:
+#   docker compose -f docker/docker-compose.mcp-server.yml up -d
+#
+# Then add to Nova/Cody's Claude Code settings:
+#   {
+#     "mcpServers": {
+#       "agent-browser": {
+#         "type": "http",
+#         "url": "http://agent-browser-mcp:9229/mcp"
+#       }
+#     }
+#   }
+
+services:
+  agent-browser-mcp:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.mcp-server
+    image: agent-browser-mcp:latest
+    container_name: agent-browser-mcp
+    restart: unless-stopped
+    ports:
+      # Expose to host for debugging; remove in production if agents are on the same network
+      - "9229:9229"
+    environment:
+      AGENT_BROWSER_MCP_PORT: "9229"
+      # Optional: restrict navigation to allowed domains
+      # AGENT_BROWSER_ALLOWED_DOMAINS: "example.com,app.mysite.com"
+    # Chromium needs /dev/shm to be large enough
+    shm_size: 256m
+    networks:
+      - agents
+
+  # Example: Nova (field AI agent) container on the same network
+  # nova:
+  #   image: your-nova-image
+  #   networks:
+  #     - agents
+  #   environment:
+  #     CLAUDE_MCP_SERVERS: '{"agent-browser":{"type":"http","url":"http://agent-browser-mcp:9229/mcp"}}'
+
+  # Example: Cody (coding agent) container on the same network
+  # cody:
+  #   image: your-cody-image
+  #   networks:
+  #     - agents
+
+networks:
+  agents:
+    driver: bridge
