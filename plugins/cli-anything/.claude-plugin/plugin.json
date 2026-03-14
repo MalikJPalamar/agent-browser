@@ -1,0 +1,40 @@
+{
+  "name": "cli-anything",
+  "version": "1.0.0",
+  "description": "Build production-ready CLIs for GUI applications, making all software agent-native",
+  "author": {
+    "name": "HKUDS",
+    "url": "https://github.com/HKUDS"
+  },
+  "repository": "https://github.com/HKUDS/CLI-Anything",
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "cli-anything",
+      "description": "Build a complete CLI harness for a GUI application",
+      "file": "../commands/cli-anything.md"
+    },
+    {
+      "name": "cli-anything:refine",
+      "description": "Expand coverage of an existing CLI harness",
+      "file": "../commands/refine.md"
+    },
+    {
+      "name": "cli-anything:test",
+      "description": "Run tests and update TEST.md with results",
+      "file": "../commands/test.md"
+    },
+    {
+      "name": "cli-anything:validate",
+      "description": "Validate a CLI harness against HARNESS.md standards",
+      "file": "../commands/validate.md"
+    },
+    {
+      "name": "cli-anything:list",
+      "description": "Discover and list available CLI-Anything tools",
+      "file": "../commands/list.md"
+    }
+  ],
+  "keywords": ["cli", "gui", "harness", "agent", "automation"],
+  "category": "development"
+}

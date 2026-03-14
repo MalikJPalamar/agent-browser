@@ -14,6 +14,14 @@
       "strict": false,
       "skills": ["./skills/agent-browser"],
       "category": "development"
+    },
+    {
+      "name": "cli-anything",
+      "description": "Build production-ready CLIs for GUI applications, making all software agent-native",
+      "source": "HKUDS/CLI-Anything",
+      "strict": false,
+      "skills": ["./plugins/cli-anything"],
+      "category": "development"
     }
   ]
 }
